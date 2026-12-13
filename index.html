@@ -1098,24 +1098,39 @@ footer{border-top:1px solid var(--line);background:rgba(0,0,0,.42);padding:44px 
   'use strict';
 
   /* ==========================================================
-     FIREBASE CONFIG — EDIT THESE VALUES with your own project
-     (must be the SAME project as admin.html)
+     FIREBASE CONFIG — your real aviatoke project
+     ⚠ If your Realtime Database URL is different, edit ONLY
+     the databaseURL line below (check Firebase Console →
+     Build → Realtime Database → the URL above the data tree).
      ========================================================== */
   var firebaseConfig = {
-    apiKey: "YOUR_API_KEY",
-    authDomain: "YOUR_PROJECT.firebaseapp.com",
-    databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
-    projectId: "YOUR_PROJECT"
+    apiKey: "AIzaSyDsQbQIKLF9o4GvtZ0oShj2thu_8_8nHoA",
+    authDomain: "aviatoke.firebaseapp.com",
+    databaseURL: "https://aviatoke-default-rtdb.firebaseio.com",
+    projectId: "aviatoke",
+    appId: "1:730524971140:web:141c1379f1c267c05f52d1"
   };
   /* ========================================================== */
 
-  firebase.initializeApp(firebaseConfig);
-  var rtdb = firebase.database();
+  var rtdb = null;
+  var firebaseOK = false;
+  try {
+    if (typeof firebase === 'undefined' || !firebase || !firebase.initializeApp) {
+      throw new Error('Firebase scripts did not load (check internet)');
+    }
+    firebase.initializeApp(firebaseConfig);
+    rtdb = firebase.database();
+    firebaseOK = true;
+  } catch (err) {
+    firebaseOK = false;
+    console.error('[AviatorKE] Firebase init failed:', err);
+    var _cb = document.getElementById('connBadge');
+    if (_cb) { _cb.className = 'badge no'; _cb.textContent = '● Offline'; }
+  }
 
   /* ==========================================================
      HOUSE WIN RATE
      0.4 = players can win in ~40% of rounds, house wins ~60%.
-     Check admin.html one moment before takeoff.
      Raise it (e.g. 0.5) to be more generous, lower it (e.g. 0.3)
      to win more. Your manual crash point from the admin panel
      always overrides this.
@@ -1178,9 +1193,11 @@ footer{border-top:1px solid var(--line);background:rgba(0,0,0,.42);padding:44px 
       return;
     }
     DB[key] = value;
-    rtdb.ref(PATHS[key]).set(value).catch(function (err) {
-      try { toast('Save failed: ' + err.message, 'bad'); } catch (e) {}
-    });
+    if (firebaseOK && rtdb) {
+      rtdb.ref(PATHS[key]).set(value).catch(function (err) {
+        try { toast('Save failed: ' + err.message, 'bad'); } catch (e) {}
+      });
+    }
   }
   function clearSession() {
     try { localStorage.removeItem(K.SESSION); } catch (e) {}
@@ -1313,6 +1330,11 @@ footer{border-top:1px solid var(--line);background:rgba(0,0,0,.42);padding:44px 
      FIREBASE LIVE SYNC
      ========================================================== */
   function bindFirebase() {
+    if (!firebaseOK || !rtdb) {
+      var cb = document.getElementById('connBadge');
+      if (cb) { cb.className = 'badge no'; cb.textContent = '● Offline'; }
+      return;
+    }
     Object.keys(PATHS).forEach(function (key) {
       rtdb.ref(PATHS[key]).on('value', function (snap) {
         DB[key] = snapTo(key, snap.val());
@@ -1764,12 +1786,7 @@ footer{border-top:1px solid var(--line);background:rgba(0,0,0,.42);padding:44px 
       return t;
     }
 
-    /* HOUSE CONTROLLED WIN RATE:
-       - WIN_RATE chance of a "generous" round (2.00x and above)
-         → players cashing out at ~2x or below survive
-       - otherwise a "brutal" round (1.05x – 1.80x)
-         → most players crash before cashing out
-       Result: players win roughly WIN_RATE of their rounds. */
+    /* HOUSE CONTROLLED WIN RATE */
     var min = Math.max(1.05, Number(cfg.autoMin) || 1.2);
     var max = Math.max(min + 0.1, Number(cfg.autoMax) || 12);
     var target;
