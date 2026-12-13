@@ -168,7 +168,6 @@ td.actions{text-align:right}
       <span>🔑</span>
       <span>Default login — username: <b>admin</b> · password: <b>Aviator@2025</b></span>
     </div>
-    <p class="tiny muted mt-16">This file must be saved as <code>admin.html</code> and opened in Chrome. If you see this text as plain code, you opened the wrong file type.</p>
   </div>
 </div>
 
@@ -323,6 +322,14 @@ td.actions{text-align:right}
               <input id="inCount" type="number" step="1" min="3">
             </div>
           </div>
+          
+          <!-- Added Win Rate Input -->
+          <div class="field mt-16" style="margin-bottom:0">
+              <label for="inWinRate">Player Win Rate (%)</label>
+              <input id="inWinRate" type="number" step="1" min="0" max="100" placeholder="30">
+              <div class="hint">Default 30%. Used when players have an active auto-cashout.</div>
+          </div>
+
           <button class="btn primary mt-16" id="btnSaveRange">Save Settings</button>
           <p class="tiny muted mt-8">The auto range is used when no crash point is locked. The countdown applies from the next round.</p>
         </div>
@@ -357,12 +364,10 @@ td.actions{text-align:right}
   'use strict';
 
   /* ============================================================
-     ADMIN CREDENTIALS — change these two lines if you want
+     ADMIN CREDENTIALS
      ============================================================ */
   var ADMIN_USER = 'admin';
   var ADMIN_PASS = 'Aviator@2025';
-  /* ============================================================ */
-
   var AUTH_KEY = 'av_admin_auth';
 
   var K = {
@@ -430,12 +435,11 @@ td.actions{text-align:right}
     }, 3600);
   }
 
-  /* show any JS error on screen so "nothing happens" is never a mystery */
   window.addEventListener('error', function (ev) {
     try { toast('Script error: ' + ev.message, 'bad'); } catch (e) {}
   });
 
-  /* ---------------- login (with storage-safe fallback) ---------------- */
+  /* ---------------- login ---------------- */
   var authedFlag = false;
   var failCount = 0, lockUntil = 0;
 
@@ -469,8 +473,8 @@ td.actions{text-align:right}
     }
   }
 
+  // FIXED: Removed double event listener that caused the form to submit twice
   $('loginForm').addEventListener('submit', doLogin);
-  $('loginForm').addEventListener('submit', function (e) { if (e.defaultPrevented) return; e.preventDefault(); doLogin(e); });
 
   function showApp() {
     $('loginWrap').classList.add('hidden');
@@ -531,7 +535,8 @@ td.actions{text-align:right}
       autoMax: 12,
       countdown: 10,
       forceRound: 0,
-      paused: false
+      paused: false,
+      winRate: 30 // ADDED WIN RATE TO DEFAULTS
     });
   }
   function patchCfg(p) {
@@ -786,6 +791,7 @@ td.actions{text-align:right}
     if (document.activeElement !== $('inAutoMin')) $('inAutoMin').value = cfg.autoMin;
     if (document.activeElement !== $('inAutoMax')) $('inAutoMax').value = cfg.autoMax;
     if (document.activeElement !== $('inCount')) $('inCount').value = cfg.countdown;
+    if (document.activeElement !== $('inWinRate')) $('inWinRate').value = cfg.winRate !== undefined ? cfg.winRate : 30; // ADDED WIN RATE
 
     var hist = read(K.HISTORY, []);
     var hl = $('histList');
@@ -822,12 +828,14 @@ td.actions{text-align:right}
     var min = Number($('inAutoMin').value);
     var max = Number($('inAutoMax').value);
     var cd = Number($('inCount').value);
+    var winRate = Number($('inWinRate').value); // ADDED WIN RATE
 
     if (!min || min < 1.05) { toast('Auto min must be at least 1.05.', 'bad'); return; }
     if (!max || max <= min) { toast('Auto max must be greater than auto min.', 'bad'); return; }
     if (!cd || cd < 3) { toast('Countdown must be at least 3 seconds.', 'bad'); return; }
+    if (isNaN(winRate) || winRate < 0 || winRate > 100) { toast('Win rate must be between 0 and 100.', 'bad'); return; } // VALIDATE WIN RATE
 
-    patchCfg({ autoMin: min, autoMax: max, countdown: Math.round(cd) });
+    patchCfg({ autoMin: min, autoMax: max, countdown: Math.round(cd), winRate: winRate }); // SAVE WIN RATE
     toast('Settings saved.', 'ok');
     renderAll();
   });
